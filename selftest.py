@@ -409,6 +409,27 @@ def build_checks(harness: Harness, runtime: gateway.Runtime):
         expect(requirement["extra"] == {"name": "USD Coin", "version": "2"}, requirement["extra"])
         expect(payload.get("paymentHeaderFormat"), "mock header hint missing")
 
+    @check("402 challenge resource object carries iconUrl and docsUrl")
+    def _challenge_resource_links():
+        status, headers, payload, _ = harness.json_request(
+            "POST",
+            "/v1/invoice/parse",
+            body=INVOICE_TEXT.encode(),
+            headers={"Content-Type": "text/plain"},
+        )
+        expect(status == 402, f"status {status}")
+        resource = payload["resource"]
+        expect("iconUrl" in resource, f"resource missing iconUrl: {resource}")
+        expect("docsUrl" in resource, f"resource missing docsUrl: {resource}")
+        expect(
+            resource["iconUrl"] == "https://oleenwang.github.io/docsmith/assets/logo.svg",
+            f"iconUrl mismatch: {resource['iconUrl']}",
+        )
+        expect(
+            resource["docsUrl"] == "https://oleenwang.github.io/docsmith/",
+            f"docsUrl mismatch: {resource['docsUrl']}",
+        )
+
     @check("a mock-paid invoice request succeeds and echoes the payment")
     def _invoice_paid():
         header = {"Content-Type": "text/plain", "X-PAYMENT": "x402-mock:10000:selftest-n1"}
