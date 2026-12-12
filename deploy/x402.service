@@ -1,0 +1,26 @@
+[Unit]
+Description=x402 paid API gateway (stdlib Python, behind nginx TLS on :443)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/.hermes/gateway-x402
+Environment=PYTHONUNBUFFERED=1
+Environment=X402_FACILITATOR_URL=https://facilitator.payai.network
+Environment=X402_PUBLIC_URL=https://47.85.56.25.sslip.io
+ExecStart=/root/.hermes/tools/python-3.14.9+20261021-linux-x64/bin/python3 \
+  /root/.hermes/gateway-x402/server.py \
+  --host 127.0.0.1 \
+  --port 8649 \
+  --config /root/.hermes/gateway-x402/config.json \
+  --verifier facilitator \
+  --require-pay-to \
+  --tls
+Restart=always
+RestartSec=3
+StandardOutput=append:/root/.hermes/gateway-x402/server.log
+StandardError=append:/root/.hermes/gateway-x402/server.log
+
+[Install]
+WantedBy=multi-user.target

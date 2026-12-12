@@ -1,0 +1,14 @@
+# Runtime state: spent payment nonces (do not commit; it is a live ledger)
+state/
+
+# Python bytecode / caches
+__pycache__/
+*.py[cod]
+
+# Local virtualenvs (the service needs none, but keep editors quiet)
+.venv/
+venv/
+
+# Local scratch
+*.log
+*.tmp

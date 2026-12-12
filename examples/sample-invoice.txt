@@ -1,0 +1,13 @@
+INVOICE
+Acme Widgets Ltd
+123 Industrial Way, Springfield
+
+Invoice No: INV-2026-001
+Date: 2026-12-05
+Due Date: 2027-01-04
+
+Description        Amount
+Consulting hour    $1,200.00
+Support retainer   $34.56
+
+Grand Total: $1,234.56

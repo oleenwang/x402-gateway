@@ -1,0 +1,77 @@
+# nginx reverse proxy for the x402 gateway.
+#
+#   sudo cp nginx.conf.example /etc/nginx/sites-available/x402-gateway
+#   sudo ln -s /etc/nginx/sites-available/x402-gateway /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d api.example.com
+#
+# What this does:
+#   * terminates TLS (the Python server never speaks TLS);
+#   * caps request bodies close to the app limit, while letting the app return
+#     its own JSON 413 for 2-4 MiB bodies;
+#   * adds a proxy-level rate limit (the app limit is per process);
+#   * forwards Host / X-Forwarded-For / X-Forwarded-Proto so URLs and rate-limit
+#     keys stay correct (start the app with --trust-proxy for the last two).
+
+# 10 requests/second per IP with 20 burst; tune to your paid traffic.
+limit_req_zone $binary_remote_addr zone=x402_api:10m rate=10r/s;
+limit_conn_zone $binary_remote_addr zone=x402_conn:10m;
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name api.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name api.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/api.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/api.example.com/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+
+    server_tokens off;
+    client_max_body_size 4m;      # app cap is 2 MiB and answers with JSON 413
+    client_body_timeout 20s;
+    client_header_timeout 15s;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+
+    # One connection per request is plenty for this API; the app threads per
+    # connection, so cap concurrency at the proxy.
+    limit_conn x402_conn 20;
+
+    location / {
+        limit_req zone=x402_api burst=20 nodelay;
+
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 5s;
+        proxy_send_timeout    30s;
+        proxy_read_timeout    30s;
+
+        # Payment challenges and JSON responses are small; no need to stream.
+        proxy_buffering on;
+        proxy_buffers 8 16k;
+        proxy_busy_buffers_size 32k;
+    }
+
+    # The nonce store and logs are not served, obviously, but keep health cheap.
+    location = /healthz {
+        access_log off;
+        proxy_pass http://127.0.0.1:8080/healthz;
+        proxy_set_header Host $host;
+    }
+}
